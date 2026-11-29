@@ -1,7 +1,10 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
-using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using System.Linq;
+using System.Text.Encodings.Web;
+using System.Text.Json;
 using Microsoft.CodeAnalysis;
 using Tapper.TypeMappers;
 
@@ -13,16 +16,35 @@ internal class DefaultMessageTypeTranslator : ITypeTranslator
 {
     public void Translate(ref CodeWriter codeWriter, INamedTypeSymbol typeSymbol, ITranspilationOptions options)
     {
+        var derivedTypes = JsonPolymorphism.GetDerivedTypes(typeSymbol, options);
+
+        if (derivedTypes.Count > 0)
+        {
+            TranslateUnion(ref codeWriter, typeSymbol, derivedTypes, options);
+        }
+        else
+        {
+            TranslateObject(ref codeWriter, typeSymbol, options);
+        }
+    }
+
+    private static void TranslateObject(ref CodeWriter codeWriter, INamedTypeSymbol typeSymbol, ITranspilationOptions options)
+    {
         var indent = options.GetIndentString();
         var newLineString = options.NewLine.ToNewLineString();
 
-        var members = typeSymbol.GetPublicFieldsAndProperties()
-            .IgnoreStatic()
-            .ToArray();
-
+        var members = JsonPolymorphism.GetMembers(typeSymbol, options).ToArray();
+        var discriminator = JsonPolymorphism.GetDiscriminator(typeSymbol, options);
+        var intersectedBase = JsonPolymorphism.GetIntersectedBaseType(typeSymbol, options);
 
         codeWriter.Append($"/** Transpiled from {typeSymbol.ToDisplayString()} */{newLineString}");
         codeWriter.Append($"export type {MessageTypeTranslatorHelper.GetTypeDefinitionString(typeSymbol)} = {{{newLineString}");
+
+        if (discriminator is not null)
+        {
+            codeWriter.Append($"{indent}/** Type discriminator from {discriminator.BaseType.ToDisplayString()} */{newLineString}");
+            codeWriter.Append($"{indent}{MessageTypeTranslatorHelper.ToPropertyKey(discriminator.PropertyName)}: {MessageTypeTranslatorHelper.ToTypeScriptLiteral(discriminator.Value)};{newLineString}");
+        }
 
         foreach (var member in members)
         {
@@ -30,7 +52,7 @@ internal class DefaultMessageTypeTranslator : ITypeTranslator
 
             var (isValid, name) = MessageTypeTranslatorHelper.GetMemberName(member, options);
 
-            if (!isValid)
+            if (!isValid || name == discriminator?.PropertyName)
             {
                 continue;
             }
@@ -42,17 +64,47 @@ internal class DefaultMessageTypeTranslator : ITypeTranslator
 
         codeWriter.Append('}');
 
-        if (MessageTypeTranslatorHelper.IsSourceType(typeSymbol.BaseType, options))
+        if (intersectedBase is not null)
         {
-            codeWriter.Append($" & {MessageTypeTranslatorHelper.GetConstructedTypeName(typeSymbol.BaseType, options)};");
+            codeWriter.Append($" & {MessageTypeTranslatorHelper.GetConstructedTypeName(intersectedBase, options)};");
         }
 
         codeWriter.Append(newLineString);
+    }
+
+    private static void TranslateUnion(ref CodeWriter codeWriter, INamedTypeSymbol typeSymbol, IReadOnlyList<JsonDerivedTypeInfo> derivedTypes, ITranspilationOptions options)
+    {
+        var newLineString = options.NewLine.ToNewLineString();
+
+        var variants = derivedTypes.Select(derived => MessageTypeTranslatorHelper.GetConstructedTypeName(derived.Type, options));
+
+        codeWriter.Append($"/** Transpiled from {typeSymbol.ToDisplayString()} (polymorphic, discriminator: \"{JsonPolymorphism.GetDiscriminatorPropertyName(typeSymbol, options)}\") */{newLineString}");
+        codeWriter.Append($"export type {MessageTypeTranslatorHelper.GetTypeDefinitionString(typeSymbol)} = {string.Join(" | ", variants)};{newLineString}");
     }
 }
 
 file static class MessageTypeTranslatorHelper
 {
+    private static readonly JsonSerializerOptions StringLiteralOptions = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+
+    public static string ToTypeScriptLiteral(object value)
+    {
+        return value switch
+        {
+            string s => JsonSerializer.Serialize(s, StringLiteralOptions),
+            _ => Convert.ToString(value, CultureInfo.InvariantCulture)!,
+        };
+    }
+
+    public static string ToPropertyKey(string name)
+    {
+        var isIdentifier = name.Length > 0
+            && (char.IsLetter(name[0]) || name[0] is '_' or '$')
+            && name.All(static c => char.IsLetterOrDigit(c) || c is '_' or '$');
+
+        return isIdentifier ? name : ToTypeScriptLiteral(name);
+    }
+
     public static string GetTypeDefinitionString(INamedTypeSymbol typeSymbol)
     {
         if (typeSymbol.IsGenericType)
@@ -123,19 +175,6 @@ file static class MessageTypeTranslatorHelper
         }
 
         throw new UnreachableException($"{nameof(symbol)} must be IPropertySymbol or IFieldSymbol");
-    }
-
-    public static bool IsSourceType([NotNullWhen(true)] INamedTypeSymbol? typeSymbol, ITranspilationOptions options)
-    {
-        if (typeSymbol is not null && typeSymbol.SpecialType != SpecialType.System_Object)
-        {
-            if (options.SourceTypes.Contains(typeSymbol.ConstructedFrom, SymbolEqualityComparer.Default))
-            {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     public static (bool IsValid, string Name) GetMemberName(ISymbol memberSymbol, ITranspilationOptions options)
