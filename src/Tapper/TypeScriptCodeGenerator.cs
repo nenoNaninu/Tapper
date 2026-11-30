@@ -28,17 +28,20 @@ public class TypeScriptCodeGenerator : ICodeGenerator
         writer.Append($"/* tslint:disable */{_newLineString}");
 
         var memberTypes = types
-            .SelectMany(static x => x.GetPublicFieldsAndProperties().IgnoreStatic())
+            .SelectMany(x => JsonPolymorphism.GetMembers(x, _transpilationOptions))
             .SelectMany(RoslynExtensions.GetRelevantTypesFromMemberSymbol);
 
         var baseTypes = types
-            .Where(static x => x.BaseType is not null
-                && x.BaseType.IsType
-                && x.BaseType.SpecialType != SpecialType.System_Object)
-            .Select(static x => x.BaseType!);
+            .Select(x => JsonPolymorphism.GetIntersectedBaseType(x, _transpilationOptions))
+            .OfType<INamedTypeSymbol>();
+
+        var derivedTypes = types
+            .SelectMany(x => JsonPolymorphism.GetDerivedTypes(x, _transpilationOptions))
+            .Select(static x => x.Type);
 
         var differentNamespaceTypes = memberTypes
             .Concat(baseTypes)
+            .Concat(derivedTypes)
             .OfType<INamedTypeSymbol>()
             .Where(x => !SymbolEqualityComparer.Default.Equals(x.ContainingNamespace, types.Key)
                 && _sourceTypes.Contains(x, SymbolEqualityComparer.Default))
