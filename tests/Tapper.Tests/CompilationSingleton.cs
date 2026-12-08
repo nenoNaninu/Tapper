@@ -67,6 +67,10 @@ public class CompilationSingleton
             File.ReadAllText("../../../../Tapper.Test.SourceTypes/GenericClasses.cs"),
             options);
 
+        var polymorphicSyntax = CSharpSyntaxTree.ParseText(
+            File.ReadAllText("../../../../Tapper.Test.SourceTypes/PolymorphicClasses.cs"),
+            options);
+
         var compilationOptions = new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary)
             .WithNullableContextOptions(NullableContextOptions.Enable);
 
@@ -77,6 +81,8 @@ public class CompilationSingleton
             MetadataReference.CreateFromFile(typeof(Uri).Assembly.Location),
             MetadataReference.CreateFromFile(typeof(LinkedList<>).Assembly.Location),
             MetadataReference.CreateFromFile(typeof(JsonPropertyNameAttribute).Assembly.Location),
+            // Needed so attributes taking System.Type (e.g. [JsonDerivedType]) bind.
+            MetadataReference.CreateFromFile(Path.Combine(Path.GetDirectoryName(typeof(object).Assembly.Location)!, "System.Runtime.dll")),
         };
 
         var compilation = CSharpCompilation.Create(
@@ -96,6 +102,7 @@ public class CompilationSingleton
                 partialClassSyntax,
                 nestedTypeSyntax,
                 genericClassSyntax,
+                polymorphicSyntax,
             },
             references: references,
             options: compilationOptions);

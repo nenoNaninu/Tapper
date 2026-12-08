@@ -23,6 +23,7 @@ Using this tool can reduce serialization bugs (type mismatch, typos, etc.) and m
     - [MessagePack](#messagepack)
   - [Serializer Attributes Support](#serializer-attributes-support)
     - [JSON](#json)
+      - [Polymorphism (Discriminated Unions)](#polymorphism-discriminated-unions)
     - [MessagePack](#messagepack-1)
   - [Transpile the Types Contained in Referenced Assemblies](#transpile-the-types-contained-in-referenced-assemblies)
 - [Analyzer](#analyzer)
@@ -439,6 +440,57 @@ export type Type2 = {
     name: string;
 }
 ```
+
+##### Polymorphism (Discriminated Unions)
+
+`[JsonPolymorphic]` and `[JsonDerivedType]` are transpiled to a TypeScript discriminated union.
+The base type becomes a union of its derived types, and each derived type gets a literal discriminator property
+(`TypeDiscriminatorPropertyName`, default `$type`; written verbatim, as System.Text.Json does).
+Members of the base type are inlined into each derived type.
+
+The base type must be `abstract`, and every derived type must be annotated with `[TranspilationSource]`.
+If either is not the case, or `--attr false` is given, the regular output (`& Base` intersection) is generated instead.
+
+```cs
+// input C# code
+// --serializer json
+
+[TranspilationSource]
+[JsonPolymorphic(TypeDiscriminatorPropertyName = "kind")]
+[JsonDerivedType(typeof(Accepted), "accepted")]
+[JsonDerivedType(typeof(Rejected), "rejected")]
+public abstract record Decision;
+
+[TranspilationSource]
+public sealed record Accepted : Decision;
+
+[TranspilationSource]
+public sealed record Rejected(string Reason) : Decision;
+```
+
+```ts
+// output TypeScript code
+
+/** Transpiled from Readme.Decision (polymorphic, discriminator: "kind") */
+export type Decision = Accepted | Rejected;
+
+/** Transpiled from Readme.Accepted */
+export type Accepted = {
+    /** Type discriminator from Readme.Decision */
+    kind: "accepted";
+}
+
+/** Transpiled from Readme.Rejected */
+export type Rejected = {
+    /** Type discriminator from Readme.Decision */
+    kind: "rejected";
+    /** Transpiled from string */
+    reason: string;
+}
+```
+
+> When deserializing in C#, System.Text.Json expects the discriminator to be the first property
+> unless `JsonSerializerOptions.AllowOutOfOrderMetadataProperties` is `true`.
 
 
 #### MessagePack
