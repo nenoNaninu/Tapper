@@ -25,12 +25,8 @@
         <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
     </ItemGroup>
 
-    <!--
-        Since .NET 11, Microsoft.Extensions.Logging.Abstractions is part of the Microsoft.NETCore.App shared framework, so it is referenced only for net10.0.
-        The lowest version is declared so that the package does not force a newer Microsoft.Extensions.* patch onto .NET 10 consumers.
-    -->
     <ItemGroup Condition="'$(TargetFramework)' == 'net10.0'">
-        <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" VersionOverride="10.0.0" />
+        <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
     </ItemGroup>
 
     <ItemGroup>
