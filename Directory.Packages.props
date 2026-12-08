@@ -19,17 +19,12 @@
         <PackageVersion Include="MessagePack" Version="3.1.12" />
         <PackageVersion Include="MessagePack.AspNetCoreMvcFormatter" Version="3.1.12" />
     </ItemGroup>
-    <!--
-        Microsoft.Extensions.* versions follow the target framework,
-        so that the net10.0 assets do not force the 11.x packages onto .NET 10 consumers.
-    -->
     <ItemGroup Condition="'$(TargetFramework)' == 'net10.0'">
         <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="10.0.15" />
         <PackageVersion Include="Microsoft.Extensions.Logging" Version="10.0.15" />
         <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.15" />
         <PackageVersion Include="Microsoft.Extensions.Hosting" Version="10.0.15" />
     </ItemGroup>
-    <!-- Microsoft.Extensions.Logging.Abstractions is not listed here because it is part of the Microsoft.NETCore.App shared framework since .NET 11. -->
     <ItemGroup Condition="'$(TargetFramework)' != 'net10.0'">
         <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="11.0.0" />
         <PackageVersion Include="Microsoft.Extensions.Logging" Version="11.0.0" />
