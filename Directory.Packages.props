@@ -29,10 +29,10 @@
         <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.15" />
         <PackageVersion Include="Microsoft.Extensions.Hosting" Version="10.0.15" />
     </ItemGroup>
+    <!-- Microsoft.Extensions.Logging.Abstractions is not listed here because it is part of the Microsoft.NETCore.App shared framework since .NET 11. -->
     <ItemGroup Condition="'$(TargetFramework)' != 'net10.0'">
         <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="11.0.0" />
         <PackageVersion Include="Microsoft.Extensions.Logging" Version="11.0.0" />
-        <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="11.0.0" />
         <PackageVersion Include="Microsoft.Extensions.Hosting" Version="11.0.0" />
     </ItemGroup>
 </Project>

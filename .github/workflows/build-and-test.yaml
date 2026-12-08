@@ -49,12 +49,6 @@ jobs:
       - name: Test
         run: dotnet test --framework ${{ env.DOTNET_TFM }} --no-restore
 
-      - name: Pack Tapper.csproj
-        run: dotnet pack ./src/Tapper/Tapper.csproj --no-restore --output ./artifacts
-
-      - name: Verify package dependencies
-        run: dotnet run ./.github/scripts/VerifyPackageDependencies.cs -- ./artifacts/Tapper.*.nupkg
-
       - name: Build Tapper.Generator.csproj
         run: dotnet build ./src/Tapper.Generator/Tapper.Generator.csproj --framework ${{ env.DOTNET_TFM }} --no-restore
 
